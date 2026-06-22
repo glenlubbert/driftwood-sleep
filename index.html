@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Driftwood">
+<meta name="theme-color" content="#05060f">
+<title>Driftwood — Sleep Sounds</title>
+<style>
+  :root{
+    --bg:#05060f;
+    --ink:#e9e6ff;
+    --muted:#8a86b8;
+    --accent:#9d8cff;
+    --accent2:#5fd0c8;
+    --panel:rgba(255,255,255,.045);
+    --panel-line:rgba(255,255,255,.09);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
+    overflow:hidden;
+    -webkit-user-select:none;user-select:none;
+    transition:filter 1.6s ease;
+  }
+  /* slow drifting aurora background */
+  .sky{position:fixed;inset:-30%;z-index:0;filter:blur(60px);opacity:.55}
+  .blob{position:absolute;border-radius:50%;mix-blend-mode:screen;animation:drift linear infinite}
+  .b1{width:55vmax;height:55vmax;left:-5%;top:-10%;background:radial-gradient(circle,#3a2d7a,transparent 65%);animation-duration:46s}
+  .b2{width:48vmax;height:48vmax;right:-8%;top:10%;background:radial-gradient(circle,#15524f,transparent 65%);animation-duration:61s;animation-direction:reverse}
+  .b3{width:62vmax;height:62vmax;left:10%;bottom:-25%;background:radial-gradient(circle,#4a2c63,transparent 65%);animation-duration:74s}
+  @keyframes drift{
+    0%{transform:translate(0,0) scale(1)}
+    33%{transform:translate(6%,8%) scale(1.12)}
+    66%{transform:translate(-7%,4%) scale(.94)}
+    100%{transform:translate(0,0) scale(1)}
+  }
+
+  /* sunrise light overlay (alarm) */
+  .sunlight{
+    position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;
+    background:radial-gradient(120% 90% at 50% 110%, #ffd9a0 0%, #ff9d6b 28%, #6a4a8f 60%, transparent 85%);
+  }
+
+  .wrap{
+    position:relative;z-index:2;
+    height:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+    padding:max(30px,calc(env(safe-area-inset-top) + 18px)) 22px max(26px,env(safe-area-inset-bottom));
+    max-width:600px;margin:0 auto;
+    transition:opacity 1.6s ease;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;
+  }
+  h1{font-size:1.5rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin:0;color:var(--ink)}
+  .sub{color:var(--muted);font-size:.82rem;margin:.45rem 0 0;letter-spacing:.03em;text-align:center}
+
+  /* play orb */
+  .orb-wrap{margin:4vh 0 4vh;display:flex;flex-direction:column;align-items:center;gap:16px}
+  .orb{
+    width:150px;height:150px;border-radius:50%;border:none;cursor:pointer;
+    background:
+      radial-gradient(circle at 38% 34%, rgba(157,140,255,.55), rgba(95,208,200,.20) 55%, rgba(10,12,26,.0) 72%),
+      radial-gradient(circle at 50% 50%, #1a1b35, #0a0b18);
+    box-shadow:0 0 60px rgba(120,110,220,.30), inset 0 0 40px rgba(120,110,220,.18);
+    color:var(--ink);position:relative;display:grid;place-items:center;
+    transition:transform .4s ease, box-shadow 1.2s ease;
+  }
+  .orb:active{transform:scale(.97)}
+  .orb.on{box-shadow:0 0 90px rgba(140,130,240,.45), inset 0 0 50px rgba(120,180,220,.25);animation:breathe 9s ease-in-out infinite}
+  @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+  .orb svg{width:44px;height:44px;fill:var(--ink);opacity:.92}
+  .orb .pause-ico{display:none}
+  .orb.on .play-ico{display:none}
+  .orb.on .pause-ico{display:block}
+  .state{color:var(--muted);font-size:.8rem;letter-spacing:.16em;text-transform:uppercase;min-height:1em}
+
+  .panel{width:100%;background:var(--panel);border:1px solid var(--panel-line);border-radius:20px;padding:16px 18px 14px;backdrop-filter:blur(6px)}
+  .row{display:flex;align-items:center;gap:14px;padding:10px 2px}
+  .row .label{flex:0 0 92px;font-size:.86rem;color:var(--ink)}
+  .row .label small{display:block;color:var(--muted);font-size:.66rem;letter-spacing:.02em;margin-top:2px}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;flex:1;height:4px;border-radius:4px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    outline:none;opacity:.92
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:24px;height:24px;border-radius:50%;
+    background:#f3f1ff;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer
+  }
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border:none;border-radius:50%;background:#f3f1ff;cursor:pointer}
+  .divider{height:1px;background:var(--panel-line);margin:8px 0}
+  .sec-label{font-size:.66rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:4px 2px 8px}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .chip{
+    border:1px solid var(--panel-line);background:transparent;color:var(--muted);
+    padding:9px 14px;border-radius:999px;font-size:.8rem;cursor:pointer;transition:.2s;min-width:48px
+  }
+  .chip.active{background:rgba(157,140,255,.16);color:var(--ink);border-color:rgba(157,140,255,.5)}
+  .chip.ghost{border-style:dashed;opacity:.85}
+  .timer-note{text-align:center;color:var(--muted);font-size:.72rem;margin:10px 0 0;min-height:1em}
+
+  .wake{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+  .wake input[type=time]{
+    background:rgba(255,255,255,.06);border:1px solid var(--panel-line);color:var(--ink);
+    font-size:1rem;padding:8px 12px;border-radius:12px;font-family:inherit
+  }
+  .wake-toggle{min-width:64px}
+
+  .hint{position:fixed;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));text-align:center;color:var(--muted);font-size:.7rem;z-index:2;opacity:.7;padding:0 16px}
+
+  /* auto-dim: screen goes nearly black while playing & idle */
+  body.dim{filter:brightness(.12)}
+  body.dim .wrap{opacity:.18}
+  body.dim .hint{opacity:0}
+</style>
+</head>
+<body>
+  <div class="sky">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+  </div>
+  <div class="sunlight" id="sunlight"></div>
+
+  <div class="wrap" id="wrap">
+    <h1>Driftwood</h1>
+    <p class="sub">Generative sleep sound · nothing ever repeats</p>
+
+    <div class="orb-wrap">
+      <button class="orb" id="orb" aria-label="Play or pause">
+        <svg class="play-ico" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <svg class="pause-ico" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+      <div class="state" id="state">Tap to begin</div>
+    </div>
+
+    <div class="panel">
+      <div class="sec-label">Presets</div>
+      <div class="chips" id="presetRow"></div>
+
+      <div class="divider"></div>
+      <div class="row">
+        <div class="label">Drones<small>deep ambient</small></div>
+        <input type="range" id="vDrone" min="0" max="100" value="72">
+      </div>
+      <div class="row">
+        <div class="label">Nature<small>rain · wind · rumble</small></div>
+        <input type="range" id="vNature" min="0" max="100" value="48">
+      </div>
+      <div class="row">
+        <div class="label">Chimes<small>soft bells</small></div>
+        <input type="range" id="vChime" min="0" max="100" value="38">
+      </div>
+      <div class="divider"></div>
+      <div class="row">
+        <div class="label">Volume<small>overall</small></div>
+        <input type="range" id="vMaster" min="0" max="100" value="62">
+      </div>
+
+      <div class="divider"></div>
+      <div class="sec-label">Sleep timer</div>
+      <div class="chips" id="timerRow">
+        <button class="chip" data-min="0">Off</button>
+        <button class="chip" data-min="15">15m</button>
+        <button class="chip active" data-min="30">30m</button>
+        <button class="chip" data-min="45">45m</button>
+        <button class="chip" data-min="60">60m</button>
+        <button class="chip" data-min="90">90m</button>
+      </div>
+      <div class="timer-note" id="timerNote">Sleep timer: fades out after 30 min</div>
+
+      <div class="divider"></div>
+      <div class="sec-label">Sunrise alarm</div>
+      <div class="wake">
+        <input type="time" id="wakeTime" value="07:00">
+        <button class="chip wake-toggle" id="wakeToggle">Off</button>
+      </div>
+      <div class="timer-note" id="wakeNote">Gently brightens the screen and fades sound back in to wake you.</div>
+    </div>
+  </div>
+
+  <div class="hint" id="hint">Tip: turn off Silent mode, keep the iPad plugged in, and add this page to your Home Screen for full-screen.</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- state ----------
+  var ctx=null, built=false, playing=false;
+  var fadeGain, masterGain, reverb, reverbReturn, limiter;
+  var layers={ drone:null, nature:null, chime:null };
+  var vol={ drone:0.72, nature:0.48, chime:0.38, master:0.62 };
+  var natChar={ wind:1.0, rum:1.0, rain:0.0 };   // nature sub-mix character
+  var chimeTimer=null, sunriseActive=false;
+  var timerMin=30, sleepTimeout=null, fadeWatch=null;
+  var wakeLock=null, firstStart=true;
+  var wake={ on:false, time:'07:00', timeout:null };
+
+  // ---------- presets ----------
+  var PRESETS={
+    Drift:    {drone:0.72, nature:0.48, chime:0.38, wind:1.0, rum:1.0,  rain:0.0,  rainTone:1700, rainHP:900},
+    Rain:     {drone:0.0,  nature:0.72, chime:0.12, wind:0.25,rum:0.7,  rain:1.0,  rainTone:1850, rainHP:950},
+    Tent:     {drone:0.0,  nature:0.82, chime:0.0,  wind:0.2, rum:1.2,  rain:0.95, rainTone:1050, rainHP:470},
+    Deep:     {drone:0.82, nature:0.40, chime:0.22, wind:0.4, rum:1.0,  rain:0.15, rainTone:1500, rainHP:800},
+    Stillness:{drone:0.5,  nature:0.22, chime:0.6,  wind:0.5, rum:0.4,  rain:0.0,  rainTone:1700, rainHP:900}
+  };
+
+  // ---------- noise buffers ----------
+  function pinkBuffer(seconds){
+    var len=Math.floor(ctx.sampleRate*seconds);
+    var buf=ctx.createBuffer(1,len,ctx.sampleRate), d=buf.getChannelData(0);
+    var b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for(var i=0;i<len;i++){
+      var w=Math.random()*2-1;
+      b0=0.99886*b0+w*0.0555179; b1=0.99332*b1+w*0.0750759;
+      b2=0.96900*b2+w*0.1538520; b3=0.86650*b3+w*0.3104856;
+      b4=0.55000*b4+w*0.5329522; b5=-0.7616*b5-w*0.0168980;
+      d[i]=(b0+b1+b2+b3+b4+b5+b6+w*0.5362)*0.11;
+      b6=w*0.115926;
+    }
+    return buf;
+  }
+  function brownBuffer(seconds){
+    var len=Math.floor(ctx.sampleRate*seconds);
+    var buf=ctx.createBuffer(1,len,ctx.sampleRate), d=buf.getChannelData(0);
+    var last=0;
+    for(var i=0;i<len;i++){ var w=Math.random()*2-1; last=(last+0.02*w)/1.02; d[i]=last*3.5; }
+    return buf;
+  }
+  function whiteBuffer(seconds){
+    var len=Math.floor(ctx.sampleRate*seconds);
+    var buf=ctx.createBuffer(1,len,ctx.sampleRate), d=buf.getChannelData(0);
+    for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
+    return buf;
+  }
+  function impulse(seconds,decay){
+    var len=Math.floor(ctx.sampleRate*seconds);
+    var buf=ctx.createBuffer(2,len,ctx.sampleRate);
+    for(var c=0;c<2;c++){ var d=buf.getChannelData(c);
+      for(var i=0;i<len;i++){ d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay); } }
+    return buf;
+  }
+  function noiseSource(buf){ var s=ctx.createBufferSource(); s.buffer=buf; s.loop=true; return s; }
+  function lfo(target, freq, depth, center){
+    var o=ctx.createOscillator(); o.type='sine'; o.frequency.value=freq;
+    var g=ctx.createGain(); g.gain.value=depth; o.connect(g); g.connect(target);
+    if(center!==undefined) target.value=center; o.start(); return o;
+  }
+
+  // ---------- master chain ----------
+  function buildMaster(){
+    limiter=ctx.createDynamicsCompressor();
+    limiter.threshold.value=-3; limiter.knee.value=12; limiter.ratio.value=12;
+    limiter.attack.value=0.004; limiter.release.value=0.3;
+    limiter.connect(ctx.destination);
+    masterGain=ctx.createGain(); masterGain.gain.value=vol.master; masterGain.connect(limiter);
+    fadeGain=ctx.createGain(); fadeGain.gain.value=0; fadeGain.connect(masterGain);
+    reverb=ctx.createConvolver(); reverb.buffer=impulse(3.6,2.2);
+    reverbReturn=ctx.createGain(); reverbReturn.gain.value=0.42;
+    reverb.connect(reverbReturn); reverbReturn.connect(fadeGain);
+  }
+
+  // ---------- drones ----------
+  function buildDrone(){
+    var out=ctx.createGain(); out.gain.value=vol.drone; out.connect(fadeGain);
+    var send=ctx.createGain(); send.gain.value=0.7; send.connect(reverb); out.connect(send);
+    var filter=ctx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=420; filter.Q.value=0.6;
+    filter.connect(out);
+    lfo(filter.frequency, 0.013, 220, 480);
+    var freqs=[65.41, 98.00, 130.81, 155.56, 196.00], nodes=[];
+    freqs.forEach(function(f,idx){
+      [-1,1].forEach(function(dir){
+        var o=ctx.createOscillator(); o.type=idx<2?'sine':'triangle'; o.frequency.value=f; o.detune.value=dir*5;
+        lfo(o.detune, 0.02+Math.random()*0.03, 4, dir*5);
+        var g=ctx.createGain(); g.gain.value=0.0001;
+        lfo(g.gain, 0.01+Math.random()*0.02, 0.05, 0.07/(idx+1));
+        o.connect(g); g.connect(filter); o.start(); nodes.push(o);
+      });
+    });
+    return { out:out, nodes:nodes };
+  }
+
+  // ---------- nature: wind + rumble + rain ----------
+  function buildNature(){
+    var out=ctx.createGain(); out.gain.value=vol.nature; out.connect(fadeGain);
+    var send=ctx.createGain(); send.gain.value=0.25; send.connect(reverb); out.connect(send);
+
+    // WIND — pink noise through gusting bandpass
+    var wind=noiseSource(pinkBuffer(6));
+    var bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=520; bp.Q.value=0.7;
+    var windBreath=ctx.createGain(); windBreath.gain.value=0.18;
+    var windChar=ctx.createGain(); windChar.gain.value=natChar.wind;
+    wind.connect(bp); bp.connect(windBreath); windBreath.connect(windChar); windChar.connect(out);
+    lfo(bp.frequency, 0.05, 320, 540);
+    lfo(bp.frequency, 0.017, 140, 540);
+    lfo(windBreath.gain, 0.04, 0.10, 0.18);
+    wind.start();
+
+    // RUMBLE — brown noise, heavily lowpassed (roof / distance body)
+    var rum=noiseSource(brownBuffer(6));
+    var lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=110; lp.Q.value=0.5;
+    var rumBreath=ctx.createGain(); rumBreath.gain.value=0.15;
+    var rumChar=ctx.createGain(); rumChar.gain.value=natChar.rum;
+    rum.connect(lp); lp.connect(rumBreath); rumBreath.connect(rumChar); rumChar.connect(out);
+    lfo(rumBreath.gain, 0.025, 0.07, 0.15);
+    rum.start();
+
+    // RAIN — white noise: a midband "patter" + a high "hiss", lightly shimmered
+    var rain=noiseSource(whiteBuffer(6));
+    var rbp=ctx.createBiquadFilter(); rbp.type='bandpass'; rbp.frequency.value=1700; rbp.Q.value=0.35;
+    var rhp=ctx.createBiquadFilter(); rhp.type='highpass'; rhp.frequency.value=900; rhp.Q.value=0.3;
+    rain.connect(rhp); rhp.connect(rbp);
+    var rainBreath=ctx.createGain(); rainBreath.gain.value=0.13;
+    var rainChar=ctx.createGain(); rainChar.gain.value=natChar.rain;
+    rbp.connect(rainBreath); rainBreath.connect(rainChar); rainChar.connect(out);
+    lfo(rainBreath.gain, 0.7, 0.03, 0.13);   // subtle patter shimmer
+    lfo(rainBreath.gain, 0.11, 0.02, 0.13);  // slow density change
+    rain.start();
+
+    return { out:out, nodes:[wind,rum,rain], parts:{ wind:windChar, rum:rumChar, rain:rainChar },
+             rainBP:rbp, rainHP:rhp };
+  }
+  function applyNatChar(){
+    if(!ctx||!layers.nature||!layers.nature.parts) return;
+    var t=ctx.currentTime, P=layers.nature.parts;
+    P.wind.gain.setTargetAtTime(natChar.wind, t, 0.2);
+    P.rum.gain.setTargetAtTime(natChar.rum, t, 0.2);
+    P.rain.gain.setTargetAtTime(natChar.rain, t, 0.2);
+  }
+
+  // ---------- chimes ----------
+  function buildChime(){
+    var out=ctx.createGain(); out.gain.value=vol.chime; out.connect(fadeGain);
+    var send=ctx.createGain(); send.gain.value=0.9; send.connect(reverb); out.connect(send);
+    var scale=[261.63,293.66,329.63,392.00,440.00,523.25,587.33,659.25,783.99,880.00];
+    return { out:out, nodes:[], scale:scale, lastIdx:-1 };
+  }
+  function strikeChime(when, bright){
+    var L=layers.chime; if(!L) return;
+    var pool = bright ? L.scale.length : 7;     // sunrise reaches higher notes
+    var idx; do{ idx=Math.floor(Math.random()*pool); } while(idx===L.lastIdx && pool>1);
+    L.lastIdx=idx; var f=L.scale[idx];
+    var peak = bright ? 0.62 : 0.5;
+    var g=ctx.createGain(); g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(peak, when+0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, when+6.5);
+    g.connect(L.out);
+    var o1=ctx.createOscillator(); o1.type='sine'; o1.frequency.value=f;
+    var o2=ctx.createOscillator(); o2.type='sine'; o2.frequency.value=f*2.01;
+    var h=ctx.createGain(); h.gain.value=0.28;
+    o1.connect(g); o2.connect(h); h.connect(g);
+    o1.start(when); o2.start(when); o1.stop(when+7); o2.stop(when+7);
+  }
+  function scheduleChimes(){
+    if(!playing) return;
+    strikeChime(ctx.currentTime+0.05, sunriseActive);
+    var next = sunriseActive ? (3+Math.random()*5) : (7+Math.random()*16);
+    chimeTimer=setTimeout(scheduleChimes, next*1000);
+  }
+
+  function buildAll(){ buildMaster(); layers.drone=buildDrone(); layers.nature=buildNature(); layers.chime=buildChime(); built=true; }
+
+  // ---------- transport ----------
+  function start(){
+    if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)();
+    if(ctx.state==='suspended') ctx.resume();
+    if(!built) buildAll();
+    playing=true;
+    var t=ctx.currentTime;
+    var fin = firstStart ? 12 : 5;   // longer, gentler ease-in the first time you press play
+    firstStart=false;
+    fadeGain.gain.cancelScheduledValues(t);
+    fadeGain.gain.setValueAtTime(Math.max(fadeGain.gain.value,0.0001), t);
+    fadeGain.gain.linearRampToValueAtTime(1, t+fin);
+    scheduleChimes(); setTimer(timerMin); requestWake(); ui(true);
+  }
+  function pause(quick){
+    playing=false; sunriseActive=false;
+    if(chimeTimer){ clearTimeout(chimeTimer); chimeTimer=null; }
+    clearTimers();
+    if(!wake.on) releaseWake();   // keep screen alive overnight if an alarm is pending
+    if(!ctx){ ui(false); return; }
+    var t=ctx.currentTime, dur=quick?0.6:1.5;
+    fadeGain.gain.cancelScheduledValues(t);
+    fadeGain.gain.setValueAtTime(fadeGain.gain.value, t);
+    fadeGain.gain.linearRampToValueAtTime(0.0001, t+dur);
+    setTimeout(function(){ if(!playing && ctx) ctx.suspend(); }, (dur+0.1)*1000);
+    ui(false); undim(); fadeSunlight();
+  }
+  function toggle(){ playing ? pause(false) : start(); }
+
+  // ---------- sleep timer ----------
+  function clearTimers(){ if(sleepTimeout){clearTimeout(sleepTimeout);sleepTimeout=null;} if(fadeWatch){clearTimeout(fadeWatch);fadeWatch=null;} }
+  function setTimer(min){
+    timerMin=min; if(!playing) return; clearTimers(); if(min<=0) return;
+    var ms=min*60*1000, fadeMs=45*1000;
+    fadeWatch=setTimeout(function(){
+      if(!playing||!ctx) return;
+      var t=ctx.currentTime;
+      fadeGain.gain.cancelScheduledValues(t);
+      fadeGain.gain.setValueAtTime(fadeGain.gain.value, t);
+      fadeGain.gain.linearRampToValueAtTime(0.0001, t+45);
+    }, Math.max(0,ms-fadeMs));
+    sleepTimeout=setTimeout(function(){ pause(true); setState('Goodnight'); }, ms);
+  }
+
+  // ---------- sunrise alarm ----------
+  function msUntil(hhmm){
+    var p=hhmm.split(':'); var now=new Date();
+    var t=new Date(); t.setHours(+p[0], +p[1], 0, 0);
+    if(t.getTime()<=now.getTime()) t.setDate(t.getDate()+1);
+    return t.getTime()-now.getTime();
+  }
+  function scheduleSunrise(){
+    if(wake.timeout){ clearTimeout(wake.timeout); wake.timeout=null; }
+    if(!wake.on) return;
+    requestWake(); // hold the wake lock through the night so the alarm can fire
+    wake.timeout=setTimeout(runSunrise, msUntil(wake.time));
+  }
+  function fadeSunlight(){
+    var l=document.getElementById('sunlight');
+    l.style.transition='opacity 6s ease'; l.style.opacity='0';
+  }
+  function runSunrise(){
+    sunriseActive=true; undim();
+    if(!playing) start();           // wake the engine if the sleep timer had stopped it
+    // brighten screen over ~9 minutes
+    var l=document.getElementById('sunlight');
+    l.style.transition='opacity 540s linear';
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ l.style.opacity='1'; }); });
+    // lift audio up gently
+    if(ctx){
+      var t=ctx.currentTime;
+      fadeGain.gain.cancelScheduledValues(t);
+      fadeGain.gain.setValueAtTime(Math.max(fadeGain.gain.value,0.0001), t);
+      fadeGain.gain.linearRampToValueAtTime(1, t+240);
+      masterGain.gain.cancelScheduledValues(t);
+      masterGain.gain.setValueAtTime(masterGain.gain.value, t);
+      masterGain.gain.linearRampToValueAtTime(Math.max(vol.master,0.72), t+300);
+    }
+    setState('Good morning');
+    // re-arm for tomorrow
+    wake.timeout=setTimeout(runSunrise, msUntil(wake.time));
+  }
+
+  // ---------- wake lock ----------
+  function requestWake(){
+    if('wakeLock' in navigator){
+      navigator.wakeLock.request('screen').then(function(w){
+        wakeLock=w; wakeLock.addEventListener('release', function(){ wakeLock=null; });
+      }).catch(function(){});
+    }
+  }
+  function releaseWake(){ if(wakeLock){ try{wakeLock.release();}catch(e){} wakeLock=null; } }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='visible'){
+      if(playing && ctx && ctx.state==='suspended') ctx.resume();
+      if(playing||wake.on) requestWake();
+    }
+  });
+
+  // ---------- UI ----------
+  var orb=document.getElementById('orb'), stateEl=document.getElementById('state');
+  function setState(s){ stateEl.textContent=s; }
+  function ui(on){ orb.classList.toggle('on', on); setState(on?'Playing':'Paused'); if(on) scheduleDim(); }
+  orb.addEventListener('click', toggle);
+
+  function setGain(key,v){
+    if(!ctx) return;
+    var node = key==='master'?masterGain:(layers[key]&&layers[key].out);
+    if(node){ var t=ctx.currentTime; node.gain.cancelScheduledValues(t); node.gain.setTargetAtTime(v,t,0.08); }
+  }
+  var sliders={ drone:document.getElementById('vDrone'), nature:document.getElementById('vNature'),
+                chime:document.getElementById('vChime'), master:document.getElementById('vMaster') };
+  function setLayerUI(key, v){ sliders[key].value=Math.round(v*100); vol[key]=v; setGain(key,v); }
+  Object.keys(sliders).forEach(function(key){
+    sliders[key].addEventListener('input', function(){ vol[key]=parseInt(sliders[key].value,10)/100; setGain(key,vol[key]); });
+  });
+
+  // presets
+  function applyPreset(p){
+    setLayerUI('drone',p.drone); setLayerUI('nature',p.nature); setLayerUI('chime',p.chime);
+    natChar.wind=p.wind; natChar.rum=p.rum; natChar.rain=p.rain; applyNatChar();
+    if(ctx&&layers.nature){
+      var t=ctx.currentTime, N=layers.nature;
+      if(p.rainTone&&N.rainBP) N.rainBP.frequency.setTargetAtTime(p.rainTone,t,0.3);
+      if(p.rainHP&&N.rainHP)   N.rainHP.frequency.setTargetAtTime(p.rainHP,t,0.3);
+    }
+  }
+  function loadCustom(){ try{ return JSON.parse(localStorage.getItem('driftwood_mix')||'null'); }catch(e){ return null; } }
+  function buildPresetRow(){
+    var row=document.getElementById('presetRow'); row.innerHTML='';
+    var names=Object.keys(PRESETS); var custom=loadCustom();
+    names.forEach(function(n){ row.appendChild(presetChip(n, PRESETS[n])); });
+    if(custom) row.appendChild(presetChip('My Mix', custom, true));
+    var save=document.createElement('button'); save.className='chip ghost'; save.textContent='＋ Save';
+    save.addEventListener('click', function(){
+      var mix={drone:vol.drone,nature:vol.nature,chime:vol.chime,wind:natChar.wind,rum:natChar.rum,rain:natChar.rain};
+      try{ localStorage.setItem('driftwood_mix', JSON.stringify(mix)); }catch(e){}
+      buildPresetRow(); setState('Mix saved'); setTimeout(function(){ if(playing)setState('Playing'); },1400);
+    });
+    row.appendChild(save);
+  }
+  function presetChip(name, p){
+    var c=document.createElement('button'); c.className='chip'; c.textContent=name;
+    c.addEventListener('click', function(){
+      document.querySelectorAll('#presetRow .chip').forEach(function(x){x.classList.remove('active');});
+      c.classList.add('active'); applyPreset(p);
+    });
+    return c;
+  }
+  buildPresetRow();
+
+  // sleep timer chips
+  var note=document.getElementById('timerNote');
+  document.querySelectorAll('#timerRow .chip').forEach(function(chip){
+    chip.addEventListener('click', function(){
+      document.querySelectorAll('#timerRow .chip').forEach(function(c){c.classList.remove('active');});
+      chip.classList.add('active');
+      var m=parseInt(chip.dataset.min,10);
+      note.textContent = m>0 ? ('Sleep timer: fades out after '+m+' min') : 'Sleep timer off — plays until you stop it';
+      setTimer(m);
+    });
+  });
+
+  // sunrise controls
+  var wakeToggle=document.getElementById('wakeToggle'), wakeTime=document.getElementById('wakeTime'), wakeNote=document.getElementById('wakeNote');
+  wakeTime.addEventListener('change', function(){ wake.time=wakeTime.value; if(wake.on) scheduleSunrise(); });
+  wakeToggle.addEventListener('click', function(){
+    wake.on=!wake.on; wake.time=wakeTime.value;
+    wakeToggle.textContent=wake.on?'On':'Off'; wakeToggle.classList.toggle('active', wake.on);
+    if(wake.on){ scheduleSunrise(); wakeNote.textContent='Alarm set for '+wake.time+'. Keep this page open and plugged in overnight.'; }
+    else { if(wake.timeout){clearTimeout(wake.timeout);wake.timeout=null;} if(!playing) releaseWake();
+      wakeNote.textContent='Gently brightens the screen and fades sound back in to wake you.'; }
+  });
+
+  // auto-dim while idle & playing
+  var dimTimer=null;
+  function scheduleDim(){ clearTimeout(dimTimer); if(!playing||sunriseActive) return;
+    dimTimer=setTimeout(function(){ if(playing&&!sunriseActive) document.body.classList.add('dim'); }, 14000); }
+  function undim(){ document.body.classList.remove('dim'); clearTimeout(dimTimer); }
+  ['pointerdown','touchstart','mousemove','keydown'].forEach(function(ev){
+    window.addEventListener(ev, function(){ if(document.body.classList.contains('dim')) undim(); if(playing) scheduleDim(); }, {passive:true});
+  });
+
+})();
+</script>
+</body>
+</html>
